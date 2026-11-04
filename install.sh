@@ -1,55 +1,23 @@
 #!/bin/bash
-# -----------------------------------------------------------------------------
-# Author: Ryo Nakagami
-# Revised: 2025-12-10
-# Script: install.sh
-# Description:
-#   Installs Byobu configuration files from the repository into the user's
-#   ~/.byobu directory. Ensures source and destination directories exist,
-#   then copies all configuration files.
-#
-#   Steps:
-#     1. Determine the repository root using git.
-#     2. Set source and destination directories.
-#     3. Print paths for user confirmation.
-#     4. Check that the source directory exists.
-#     5. Check that the destination directory exists.
-#     6. Copy all configuration files from source to destination.
-#
-# Usage:
-#     bash ./install.sh
-#     # Installs Byobu configuration files to ~/.byobu
-#
-# Notes:
-#   - Requires git installed.
-#   - Requires cp (coreutils) installed.
-#   - Requires an existing ~/.byobu directory.
-# -----------------------------------------------------------------------------
+# Install the configuration into ~/.byobu (or BYOBU_CONFIG_DIR).
+set -euo pipefail
 
-# Git repository root
-REPO_ROOT="$(git rev-parse --show-toplevel)"
-SRC_DIR="${REPO_ROOT}/byobu_config"
-DEST_DIR="${HOME}/.byobu"
+REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+case "$(uname -s)" in
+    Linux) PLATFORM=linux ;;
+    Darwin) PLATFORM=macos ;;
+    *) echo "Error: Unsupported OS: $(uname -s)" >&2; exit 1 ;;
+esac
+SRC_DIR="${REPO_ROOT}/src/${PLATFORM}"
+DEST_DIR="${BYOBU_CONFIG_DIR:-${HOME}/.byobu}"
 
-echo "Repository root: ${REPO_ROOT}"
-echo "Source: ${SRC_DIR}"
-echo "Destination: ${DEST_DIR}"
-
-# Source directory existence check
 if [[ ! -d "$SRC_DIR" ]]; then
     echo "Error: Source directory not found: $SRC_DIR" >&2
     exit 1
 fi
 
-# check destination directory exists
-if [[ ! -d "$DEST_DIR" ]]; then
-    echo "Destination directory not found. Creating: $DEST_DIR"
-    exit 1
-fi
-
-# Copying files/directories
-echo "Copying byobu configuration..."
-cp -rv "${SRC_DIR}/." "$DEST_DIR"/
-
-echo "Done."
+printf 'Source: %s\nDestination: %s\n' "$SRC_DIR" "$DEST_DIR"
+mkdir -p "$DEST_DIR"
+cp -Rv "${SRC_DIR}/." "$DEST_DIR/"
+chmod +x "$DEST_DIR"/bin/*
 echo "Byobu configuration installed successfully."

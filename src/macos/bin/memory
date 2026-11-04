@@ -1,0 +1,56 @@
+#!/bin/sh -e
+#
+#    mem_available: grab the current memory and usage
+#
+#    Copyright (C) 2008 Canonical Ltd.
+#    Copyright (C) 2011-2014 Dustin Kirkland
+#
+#    Authors: Dustin Kirkland <kirkland@byobu.org>
+#
+#    This program is free software: you can redistribute it and/or modify
+#    it under the terms of the GNU General Public License as published by
+#    the Free Software Foundation, version 3 of the License.
+#
+#    This program is distributed in the hope that it will be useful,
+#    but WITHOUT ANY WARRANTY; without even the implied warranty of
+#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#    GNU General Public License for more details.
+#
+#    You should have received a copy of the GNU General Public License
+#    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+#   
+#    Logic:
+#       CPU usage is calculated using `top` command.
+#       Memory usage is calculated using `/proc/meminfo` or `vm_stat` on MacOS.
+#       The output is formatted to show CPU and RAM usage percentages.  
+#
+#    Params:
+#      "$PCT": Percentage symbol to use in output
+
+__memory_detail() {
+	vm_stat
+}
+
+__memory() {
+	local total="" available="" usage="" cpu=""
+	total=$(sysctl -n hw.memsize) || return
+	# Read the actual page size (16 KiB on Apple Silicon, often 4 KiB on Intel).
+	available=$(LC_ALL=C vm_stat | awk '
+		/page size of/ { page_size = $8 }
+		/^Pages (free|inactive|speculative):/ { pages += $3 }
+		END { printf "%.0f", pages * page_size }
+	')
+	cpu=$(LC_ALL=C top -l 1 -n 0 2>/dev/null | awk '
+		/^CPU usage:/ { for (i = 1; i <= NF; i++) if ($i == "idle") {
+			idle = $(i-1); sub(/%/, "", idle); printf "%.0f", 100 - idle
+		} }
+	')
+	[ -n "$total" ] && [ "$total" -gt 0 ] && [ -n "$available" ] || return 0
+	usage=$((100 * (total - available) / total))
+	if [ -n "$cpu" ]; then
+		printf 'CPU:%3d%s ' "$cpu" "${PCT:-%}"
+	fi
+	printf 'RAM:%3d%s ' "$usage" "${PCT:-%}"
+}
+
+# vi: syntax=sh ts=4 noexpandtab

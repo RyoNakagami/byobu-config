@@ -1,0 +1,19 @@
+#!/bin/sh
+
+# gpustat supports NVIDIA GPUs; quietly skip hosts without a working backend.
+command -v gpustat >/dev/null 2>&1 || exit 0
+command -v python3 >/dev/null 2>&1 || exit 0
+RAW_OUTPUT=$(gpustat --json 2>/dev/null) || exit 0
+printf '%s' "$RAW_OUTPUT" | python3 -c '
+import json
+import sys
+try:
+    gpus = json.load(sys.stdin)["gpus"]
+    if gpus:
+        usage = sum(gpu["utilization.gpu"] for gpu in gpus) / len(gpus)
+        used = sum(gpu["memory.used"] for gpu in gpus) / 1024
+        total = sum(gpu["memory.total"] for gpu in gpus) / 1024
+        print("GPU:%3.0f%%;%.1f/%.0fGB" % (usage, used, total))
+except (ValueError, KeyError, TypeError):
+    pass
+'

@@ -20,7 +20,9 @@
 #    along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 __ip_address_detail() {
-	if [ -x /sbin/ip ]; then
+	if [ "$(uname -s)" = Darwin ]; then
+		ifconfig
+	elif [ -x /sbin/ip ]; then
 		/sbin/ip -4 addr list
 		/sbin/ip -6 addr list
 	fi
@@ -28,6 +30,16 @@ __ip_address_detail() {
 
 __ip_address() {
 	local interface ipaddr cache="$BYOBU_RUN_DIR/cache.$BYOBU_BACKEND/ip_address"
+	if [ "$(uname -s)" = Darwin ] && [ "$IP_EXTERNAL" != 1 ]; then
+		interface=${MONITORED_NETWORK:-$(route -n get default 2>/dev/null | awk '/interface:/ { print $2; exit }')}
+		[ -n "$interface" ] || return 0
+		case "$IPV6" in
+			1|true|yes) ipaddr=$(ifconfig "$interface" 2>/dev/null | awk '$1 == "inet6" && $2 !~ /^(fe80:|::1$)/ { sub(/%.*/, "", $2); print $2; exit }') ;;
+			*) ipaddr=$(ipconfig getifaddr "$interface" 2>/dev/null) || return 0 ;;
+		esac
+		[ -z "$ipaddr" ] || printf '%s' "$ipaddr"
+		return 0
+	fi
 	# Allow interface overrides in $BYOBU_CONFIG_DIR/statusrc
 	if [ -n "$MONITORED_NETWORK" ]; then
 		interface="$MONITORED_NETWORK"

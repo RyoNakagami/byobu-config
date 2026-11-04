@@ -1,0 +1,18 @@
+#!/bin/sh
+
+# tmux may inherit a PATH without Homebrew's bin directory.
+PATH="${PATH}:/opt/homebrew/bin:/usr/local/bin"
+export PATH
+command -v macmon >/dev/null 2>&1 || exit 0
+command -v jq >/dev/null 2>&1 || exit 0
+
+# Collect one sample; missing dependencies or unsupported hardware stay silent.
+RAW_OUTPUT=$(macmon pipe -s 1 2>/dev/null) || exit 0
+# Match macmon's frequency-scaled GPU usage (0..1), including older releases.
+USAGE=$(printf '%s\n' "$RAW_OUTPUT" | jq -er '
+    (.gpu_scaled_ratio // .gpu_usage[1])
+    | select(type == "number")
+    | select(. >= 0 and . <= 1)
+    | . * 100 | round
+' 2>/dev/null) || exit 0
+printf 'GPU:%3d%%\n' "$USAGE"

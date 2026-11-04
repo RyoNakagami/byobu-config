@@ -26,9 +26,15 @@ __disk_detail() {
 __disk() {
 	local out="" MP="" size="" pct="" unit=""
 	# Default to /, but let users override
-	[ -z "$MONITORED_DISK" ] && MP="/" || MP="$MONITORED_DISK"
+	if [ -n "$MONITORED_DISK" ]; then
+		MP="$MONITORED_DISK"
+	elif [ "$(uname -s)" = Darwin ] && [ -d /System/Volumes/Data ]; then
+		MP=/System/Volumes/Data
+	else
+		MP=/
+	fi
 	case $MP in
-		/dev/*) MP=$(awk '$1 == m { print $2; exit(0); }' "m=$MP" /proc/mounts);;
+		/dev/*) [ ! -r /proc/mounts ] || MP=$(awk '$1 == m { print $2; exit(0); }' "m=$MP" /proc/mounts);;
 	esac
 	# this could be done faster with 'stat --file-system --format'
 	# but then we'd have to do blocks -> human units ourselves
